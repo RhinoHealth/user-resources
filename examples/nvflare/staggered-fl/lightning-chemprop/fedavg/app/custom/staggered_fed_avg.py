@@ -284,6 +284,8 @@ class StaggeredFedAvg(FedAvg):
         # Swap the per-task Shareable `_prepare_task` built for the round's shared copy, and use `send` (one target,
         # no deep copy) instead of `broadcast` (deep-copies task.data once per task). Each site still gets its own
         # task, task id, callbacks and timeout; NVFlare gives each client a shallow copy with its own headers.
+        # Shared by every site's task: don't modify task.data in place before sending (e.g. in a BEFORE_TRAIN_TASK
+        # handler), or the change reaches every site in the round.
         task.data = self._round_data
         task.after_task_sent_cb = self._on_task_sent
         task.result_received_cb = self._on_train_result
