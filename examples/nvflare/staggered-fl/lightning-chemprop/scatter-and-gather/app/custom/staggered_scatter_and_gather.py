@@ -11,6 +11,7 @@ Every scheduling event is logged as one `STAGGER {json}` line (see `stagger_repo
 also logged as plain sentences, so a failed run explains itself in the server log.
 """
 
+import copy
 import json
 import re
 import threading
@@ -115,7 +116,8 @@ class StaggeredScatterAndGather(ScatterAndGather):
             return super().broadcast_and_wait(
                 task, fl_ctx, targets, min_responses, wait_time_after_min_received, abort_signal
             )
-        self._run_staggered_round(task.data, fl_ctx, abort_signal)
+        # One deep copy of the global model per round, shared by every site's task, as a plain broadcast does.
+        self._run_staggered_round(copy.deepcopy(task.data), fl_ctx, abort_signal)
 
     def process_result_of_unknown_task(
         self, client: Client, task_name, client_task_id, result: Shareable, fl_ctx: FLContext
@@ -242,7 +244,9 @@ class StaggeredScatterAndGather(ScatterAndGather):
             after_task_sent_cb=self._on_task_sent,
             result_received_cb=self._on_train_result,
         )
-        self.broadcast(task=task, fl_ctx=fl_ctx, targets=[client_name], min_responses=1)
+        # `send`, not `broadcast`, which would deep-copy the model per site. task.data is shared by every site this
+        # round, so don't modify it in place before sending.
+        self.send(task=task, fl_ctx=fl_ctx, targets=[client_name])
         return task
 
     def _collect_finished_tasks(self, round_state: "_StaggeredRound", fl_ctx: FLContext) -> None:
