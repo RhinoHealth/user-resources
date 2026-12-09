@@ -234,7 +234,10 @@ class IRLS(CoeffOptimizer):
         add_results["A_sum"] += data["site_ols_params"]['A']
         add_results["B_sum"] += data["site_ols_params"]['B']
         add_results["combined_hessian"] += data["site_hessian"]
-        add_results["exog_names"] = data["exog_names"]
+        # Clients send exog_names only in round 0; later rounds must not fail on it, or the
+        # whole round errors after this site's sums were added and other sites are dropped.
+        if "exog_names" in data:
+            add_results["exog_names"] = data["exog_names"]
 
     def get_result(self, add_results, contribution_round, target_accuracy, **kwargs):
         next_beta = np.linalg.inv(add_results["A_sum"]).dot(add_results["B_sum"])
