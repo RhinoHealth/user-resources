@@ -133,7 +133,7 @@ class GLMTrainer(Executor):
         missing_parts = [part for part in formula_parts if part not in self.data.columns]
         if missing_parts:
             raise ValueError(
-                f"The given {"formula" if formla else "y_values or x values"} contains variables that are missing from the data columns: {missing_parts}")
+                f"The given {'formula' if self.formula else 'y_values or x values'} contains variables that are missing from the data columns: {missing_parts}")
         if any(sign in part for part in formula_parts for sign in INVALID_SIGNS):
             raise ValueError(f"Column headers with the signs {INVALID_SIGNS} are invalid, please modify the dataset columns and the model's formula.")
 
