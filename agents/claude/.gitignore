@@ -1,0 +1,6 @@
+.venv/
+.claude/
+claude-rhino-kit/evals/results/
+claude-rhino-kit/evals/manual/
+__pycache__/
+.DS_Store
