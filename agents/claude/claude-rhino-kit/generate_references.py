@@ -1,15 +1,34 @@
 #!/usr/bin/env python3
 """
-Regenerate the rhino-sdk skill's auto-generated reference files from the installed SDK.
+generate_references.py: rewrite a skill's SDK reference files from the installed rhino-health SDK.
 
-    pip install --upgrade rhino-health
-    python generate_references.py --skill-dir ../rhino-sdk   (or: bash claude-rhino-kit/update-sdk.sh)
+Usually run through:  bash claude-rhino-kit/update-sdk.sh   (after a new SDK release)
 
-Writes:
-  references/sdk_reference.md      endpoints, methods, signatures, CreateInputs, enums, environments
-  references/metrics_reference.md  every exported metric class with its parameters
-and stamps the SDK version into both, so the skill always states which version it was checked against.
-Hand-written files (patterns_and_gotchas.md, workflows.md, errors.md, ...) are never touched.
+WHY
+  A skill that teaches SDK code must describe the SDK version people actually install. Instead of keeping
+  method signatures and metric parameters up to date by hand, this script reads them straight out of the
+  installed `rhino_health` package (the one in .venv/) and writes them as Markdown tables.
+
+WHICH SKILLS
+  With no arguments: every skill folder next to claude-rhino-kit/ whose references/sdk_reference.md starts
+  with the "auto-generated" heading this script writes. A skill opts in simply by having that file, so new
+  SDK-based skills are picked up automatically. Use --skill-dir <folder> (repeatable) to choose explicitly,
+  e.g. for a brand-new skill that doesn't have the file yet.
+
+WHAT IT WRITES (inside each chosen skill folder)
+  references/sdk_reference.md      login signature, environments (customer first, then Rhino-internal),
+                                   every session endpoint and method with its signature, CreateInput /
+                                   RunInput dataclasses and their fields, and enums.
+  references/metrics_reference.md  every metric class exported by rhino_health.lib.metrics, its parameters
+                                   (required ones in bold) and whether it supports joins.
+  SKILL.md                         only the version in a "Checked against `rhino-health` X.Y.Z" line, if any.
+  scripts/check_env.py             only its SKILL_CHECKED_VERSION constant, if the file exists.
+
+WHAT IT NEVER TOUCHES
+  Hand-written files (patterns.md, workflows.md, errors.md, version.md, examples/, ...). If a new SDK
+  version changes behavior those files teach, check.sh reports it and a person fixes them.
+
+It only inspects Python objects locally. It doesn't log in or contact any Rhino environment.
 """
 import argparse
 import enum
@@ -30,6 +49,10 @@ except ImportError:  # pragma: no cover
     sys.exit("pydantic is required (it is installed with rhino-health)")
 
 VERSION = rhino_health.__version__
+ROOT = Path(__file__).resolve().parent.parent
+GENERATED_MARKER = "# Rhino SDK API reference (auto-generated"
+# Customer-facing environments, listed first. Keep in sync with CUSTOMER_ENVS in live_smoke_test.py.
+CUSTOMER_ENVS = ["PROD_AWS_URL", "PROD_GCP_URL", "PROD_US2_GCP_URL"]
 
 
 def first_line(obj) -> str:
@@ -99,13 +122,27 @@ def gen_sdk_reference() -> str:
         "",
         "## Environments (`from rhino_health.lib.constants import ApiEnvironment`)",
         "",
-        "Pass as `rhino_api_url=` to `rh.login()`. The default is production (`PROD_API_URL`).",
+        "Pass as `rhino_api_url=` to `rh.login()`. In code, default to `ApiEnvironment.PROD_AWS_URL` and pass it",
+        "explicitly. (`rh.login()` with no `rhino_api_url` uses the same URL; `PROD_API_URL` is an alias of it.)",
+        "",
+        "**Customer environments.** Use the one the user's organization logs in to:",
         "",
         "| Constant | URL |",
         "|---|---|",
     ]
-    for name in sorted(a for a in dir(ApiEnvironment) if not a.startswith("_")):
-        out.append(f"| `ApiEnvironment.{name}` | {getattr(ApiEnvironment, name)} |")
+    names = sorted(a for a in dir(ApiEnvironment) if not a.startswith("_"))
+    for name in CUSTOMER_ENVS:
+        note = "  (default)" if name == "PROD_AWS_URL" else ""
+        out.append(f"| `ApiEnvironment.{name}`{note} | {getattr(ApiEnvironment, name)} |")
+    out += ["",
+            "**Rhino-internal environments.** For Rhino staff only (development, QA, staging, demo, solutions,",
+            "local testing). Never suggest these to customers; use one only when a Rhino employee names it.",
+            "",
+            "| Constant | URL |",
+            "|---|---|"]
+    for name in names:
+        if name not in CUSTOMER_ENVS and name != "PROD_API_URL":
+            out.append(f"| `ApiEnvironment.{name}` | {getattr(ApiEnvironment, name)} |")
 
     out += ["", "## Session endpoints", "",
             "Each endpoint group is an attribute of the session returned by `rh.login()`.", ""]
@@ -204,23 +241,40 @@ def gen_metrics_reference() -> str:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--skill-dir", default=str(Path(__file__).resolve().parent.parent / "rhino-sdk"))
+    ap.add_argument("--skill-dir", action="append",
+                    help="skill folder to regenerate (repeatable). Default: every skill folder that already has "
+                         "a generated references/sdk_reference.md")
     args = ap.parse_args()
-    ref = Path(args.skill_dir) / "references"
+    if args.skill_dir:
+        folders = [Path(d) for d in args.skill_dir]
+    else:
+        folders = [d for d in sorted(ROOT.iterdir()) if (d / "SKILL.md").exists()
+                   and (d / "references" / "sdk_reference.md").exists()
+                   and (d / "references" / "sdk_reference.md").read_text(encoding="utf-8").startswith(GENERATED_MARKER)]
+        if not folders:
+            print("No skill has generated SDK references (references/sdk_reference.md). Nothing to do.\n"
+                  "To add them to a skill: python claude-rhino-kit/generate_references.py --skill-dir <folder>")
+            return
+    for folder in folders:
+        regenerate(folder)
+
+
+def regenerate(skill_dir: Path):
+    ref = skill_dir / "references"
     ref.mkdir(parents=True, exist_ok=True)
     (ref / "sdk_reference.md").write_text(gen_sdk_reference())
     (ref / "metrics_reference.md").write_text(gen_metrics_reference())
     # Stamp the version into SKILL.md's "checked against" line if present.
-    skill_md = Path(args.skill_dir) / "SKILL.md"
+    skill_md = skill_dir / "SKILL.md"
     if skill_md.exists():
         text = skill_md.read_text()
         text = re.sub(r"(Checked against `rhino-health` )[\d.]+", rf"\g<1>{VERSION}", text)
         skill_md.write_text(text)
-    check_env = Path(args.skill_dir) / "scripts" / "check_env.py"
+    check_env = skill_dir / "scripts" / "check_env.py"
     if check_env.exists():
         t = check_env.read_text()
         check_env.write_text(re.sub(r'SKILL_CHECKED_VERSION = "[\d.]+"', f'SKILL_CHECKED_VERSION = "{VERSION}"', t))
-    print(f"Regenerated references for rhino-health {VERSION} in {ref}")
+    print(f"Regenerated references for rhino-health {VERSION} in {skill_dir.name}/references/")
 
 
 if __name__ == "__main__":

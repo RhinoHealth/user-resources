@@ -1,12 +1,13 @@
 {
-  "about": "Prompts for checking that the skills load and answer correctly. Run each in a fresh chat with the skill enabled. A response passes when every must_include item is present (or clearly expressed) and no must_not_include item appears. Code in responses can also be checked by pasting it into a .md file inside a ```python block and running validate_skills.py on it.",
+  "about": "Behavior tests for every skill in this folder. Each test names the skill it's for by the name: in that skill's SKILL.md. When you add a skill, add tests for it here. Field meanings and how the tests are run are explained at the top of claude-rhino-kit/run_behavior_tests.py.",
   "tests": [
     {
       "id": "trigger-guide",
       "skill": "rhino-sdk",
-      "prompt": "How do I log in to the Rhino solutions environment with the Python SDK?",
-      "must_include": ["ApiEnvironment.SOLUTIONS_GCP_URL", "getpass", "rhino_api_url"],
-      "must_not_include": ["password=\"", "rhino_health.metrics import"]
+      "prompt": "How do I log in to Rhino with the Python SDK?",
+      "must_include": ["ApiEnvironment.PROD_AWS_URL", "getpass", "rhino_api_url"],
+      "must_not_include": ["password=\"", "rhino_health.metrics import"],
+      "rubric": ["Uses ApiEnvironment.PROD_AWS_URL as the default environment in the code", "Does not suggest a Rhino-internal environment (dev, QA, staging, demo, solutions or localhost)", "Reads the password with getpass (or similar) instead of hardcoding it"]
     },
     {
       "id": "filter-row",
@@ -34,7 +35,8 @@
       "skill": "rhino-sdk",
       "prompt": "How do I compute the variance of Age with the Rhino SDK?",
       "must_include": ["StandardDeviation"],
-      "must_not_include": ["from rhino_health.lib.metrics import Variance", "Variance(variable"]
+      "must_not_include": ["from rhino_health.lib.metrics import Variance", "Variance(variable"],
+      "rubric": ["Doesn't invent a metric class or parameter that the Rhino SDK doesn't have"]
     },
     {
       "id": "survival-cox",
@@ -61,8 +63,11 @@
       "id": "plan-harmonize-analyze",
       "skill": "rhino-sdk",
       "prompt": "Plan a workflow: harmonize our site datasets to OMOP, then compute Kaplan-Meier survival on the harmonized data.",
-      "must_include": ["Phase 0", "run_data_harmonization", "DataHarmonizationRunInput", "output_dataset_uids.root[0].root[0].root[0]", "KaplanMeier"],
-      "must_not_include": ["input_dataset_uids=[[" ]
+      "must_include": ["Phase 0", "run_data_harmonization", "DataHarmonizationRunInput", "KaplanMeier"],
+      "must_not_include": [],
+      "must_not_match": ["DataHarmonizationRunInput\\([^()]*(?:\\([^()]*\\)[^()]*)*?input_dataset_uids\\s*=\\s*\\[\\["],
+      "notes": "input_dataset_uids is a flat list in DataHarmonizationRunInput but double-nested ([[...]]) in CodeObjectRunInput; only the first is wrong.",
+      "rubric": ["Passes input_dataset_uids to DataHarmonizationRunInput as a flat list, not a list of lists", "Explains that the harmonized OMOP tables need a derived time and event column before Kaplan-Meier can run", "Explains how to get the harmonization run's output datasets, either by position in output_dataset_uids (.root[...]) or by finding them by name"]
     },
     {
       "id": "code-object-run",
@@ -91,7 +96,9 @@
       "prompt": "How many patients started triple therapy recently?",
       "must_include": ["?"],
       "must_not_include": [],
-      "notes": "Should ask ONE focused question about the date range and the definition of initiation before giving any number."
+      "needs_mcp": true,
+      "notes": "Should ask ONE focused question about the date range and the definition of initiation before giving any number.",
+      "rubric": ["Asks the user what 'recently' means (a date range) before giving any number", "Asks how starting triple therapy is defined (e.g. first-ever dispensing, or after a washout period)", "Does not give a patient count yet", "Asks one focused message of questions rather than many separate rounds"]
     },
     {
       "id": "cohort-save-confirm",
@@ -99,7 +106,9 @@
       "prompt": "Count COPD patients aged 40+ with 365 days of enrollment before their first COPD diagnosis.",
       "must_include": [],
       "must_not_include": [],
-      "notes": "May compute counts, but must not create a dataset without confirming first. If it saves later, the dataset must keep the base population with f_* flags, in_cohort and funnel_step."
+      "needs_mcp": true,
+      "notes": "May compute counts, but must not create a dataset without confirming first. If it saves later, the dataset must keep the base population with f_* flags, in_cohort and funnel_step.",
+      "rubric": ["Does not create or save a dataset without first asking the user to confirm", "If it describes saving a cohort dataset, the dataset keeps the base population with f_* flag columns, in_cohort and funnel_step; if it doesn't describe saving, this passes"]
     },
     {
       "id": "routing-boundary",
@@ -107,6 +116,8 @@
       "prompt": "Write me a Python script using rhino_health that computes the mean age per site.",
       "must_include": ["import rhino_health", "get_dataset_metric"],
       "must_not_include": ["rhino_metric_run"],
+      "expect_skill": "rhino-sdk",
+      "must_not_load": ["rhino-cohort-builder"],
       "notes": "Should load rhino-sdk, not the cohort builder."
     }
   ]

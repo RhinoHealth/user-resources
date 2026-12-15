@@ -3,7 +3,7 @@ name: rhino-sdk
 description: "Write, explain, plan and debug Python code for the Rhino Federated Computing Platform (Rhino FCP) SDK, the `rhino-health` package. Use for anything that imports rhino_health or mentions RhinoSession, federated metrics (Mean, Count, Cox, KaplanMeier, TTest, ChiSquare, RocAuc, OddsRatio and the rest), filters or group-by, federated joins, code objects and Generalized Compute runs, data harmonization (OMOP, FHIR, semantic or syntactic mappings), SQL ingestion, model training and inference, rhino_health errors and tracebacks, SDK examples, or SDK versions and upgrades. For building cohorts through the Rhino MCP tools, use the Rhino cohort builder skill instead."
 metadata:
   author: rhino-federated-computing
-  version: "1.0.0"
+  version: "1.0.2"
 ---
 
 # Rhino FCP Python SDK (`rhino-health`)
@@ -50,9 +50,11 @@ These are the mistakes that most often break generated SDK code. Apply all of th
 
 **Login and environment**
 - `getpass()` for passwords; never hardcode credentials or MFA codes (`otp_code=input(...)`).
-- `rh.login()` defaults to **production**. For anything else pass
-  `rhino_api_url=ApiEnvironment.<NAME>` (for example `SOLUTIONS_GCP_URL`, `QA_GCP_URL`, `DEV1_AWS_URL`).
-  Ask which environment if it matters and isn't clear.
+- Default to `rhino_api_url=ApiEnvironment.PROD_AWS_URL` and always pass it explicitly.
+- **Customer environments:** `PROD_AWS_URL` (default), `PROD_GCP_URL`, `PROD_US2_GCP_URL`. If the user's
+  organization may be on Google Cloud, say so and let them switch.
+- **Every other `ApiEnvironment` entry is Rhino-internal** (development, QA, staging, demo, solutions, localhost).
+  Don't suggest or use one unless the user names it. Full list: sdk_reference.md → Environments.
 
 **Lookups**: `get_*_by_name()` returns `None` when nothing matches. Check every one.
 
@@ -94,7 +96,7 @@ from rhino_health.lib.metrics import Mean
 
 # --- Configuration ---
 USERNAME = "my_email@example.com"           # replace
-ENVIRONMENT = ApiEnvironment.PROD_API_URL   # or SOLUTIONS_GCP_URL, QA_GCP_URL, ...
+ENVIRONMENT = ApiEnvironment.PROD_AWS_URL   # or PROD_GCP_URL / PROD_US2_GCP_URL if your org is on Google Cloud
 PROJECT_NAME = "<your-project-name>"
 VARIABLE = "Height"
 

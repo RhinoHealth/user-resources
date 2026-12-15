@@ -35,9 +35,12 @@ from rhino_health.lib.constants import ApiEnvironment
 session = rh.login(
     username="my_email@example.com",
     password=getpass(),
-    rhino_api_url=ApiEnvironment.SOLUTIONS_GCP_URL,  # omit for production
+    rhino_api_url=ApiEnvironment.PROD_AWS_URL,  # or PROD_GCP_URL / PROD_US2_GCP_URL
 )
 ```
+
+- **Environments:** customers use `PROD_AWS_URL` (the default), `PROD_GCP_URL` or `PROD_US2_GCP_URL`.
+  Every other `ApiEnvironment` entry (dev, QA, staging, demo, solutions, localhost) is for Rhino staff only.
 
 - **MFA:** add `otp_code=input("MFA code: ")`. Ask for the code at run time; never hardcode it.
 - **SSO:** `rh.login(authentication_details={"sso_access_token": ..., "sso_provider": ..., "sso_client": ...})`.

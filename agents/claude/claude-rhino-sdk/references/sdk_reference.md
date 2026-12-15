@@ -9,7 +9,19 @@
 
 ## Environments (`from rhino_health.lib.constants import ApiEnvironment`)
 
-Pass as `rhino_api_url=` to `rh.login()`. The default is production (`PROD_API_URL`).
+Pass as `rhino_api_url=` to `rh.login()`. In code, default to `ApiEnvironment.PROD_AWS_URL` and pass it
+explicitly. (`rh.login()` with no `rhino_api_url` uses the same URL; `PROD_API_URL` is an alias of it.)
+
+**Customer environments.** Use the one the user's organization logs in to:
+
+| Constant | URL |
+|---|---|
+| `ApiEnvironment.PROD_AWS_URL`  (default) | https://prod.rhinohealth.com/api/ |
+| `ApiEnvironment.PROD_GCP_URL` | https://prod.rhinofcp.com/api/ |
+| `ApiEnvironment.PROD_US2_GCP_URL` | https://us2.rhinofcp.com/api/ |
+
+**Rhino-internal environments.** For Rhino staff only (development, QA, staging, demo, solutions,
+local testing). Never suggest these to customers; use one only when a Rhino employee names it.
 
 | Constant | URL |
 |---|---|
@@ -26,11 +38,7 @@ Pass as `rhino_api_url=` to `rh.login()`. The default is production (`PROD_API_U
 | `ApiEnvironment.DEV6_GCP_URL` | https://dev6.rhinofcp.com/api/ |
 | `ApiEnvironment.LOCALHOST_API_URL` | http://localhost:8080/api/ |
 | `ApiEnvironment.LOCALHOST_INTEGRATION_TESTS_URL` | http://web-service:8080/api/ |
-| `ApiEnvironment.PROD_API_URL` | https://prod.rhinohealth.com/api/ |
-| `ApiEnvironment.PROD_AWS_URL` | https://prod.rhinohealth.com/api/ |
-| `ApiEnvironment.PROD_GCP_URL` | https://prod.rhinofcp.com/api/ |
 | `ApiEnvironment.PROD_TEST_AWS_URL` | https://prod-test.rhinohealth.com/api/ |
-| `ApiEnvironment.PROD_US2_GCP_URL` | https://us2.rhinofcp.com/api/ |
 | `ApiEnvironment.QA_AWS_URL` | https://qa-cloud.rhinohealth.com/api/ |
 | `ApiEnvironment.QA_FRONTEND_AWS_URL` | https://qa-front-end.rhinohealth.com/api/ |
 | `ApiEnvironment.QA_GCP_URL` | https://qa-cloud.rhinofcp.com/api/ |

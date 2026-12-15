@@ -1,28 +1,48 @@
 #!/usr/bin/env python3
 """
-Validate every Python snippet in one or more skill folders against the installed rhino-health SDK.
+validate_skills.py: check every skill's files and code examples against the installed rhino-health SDK.
 
-    pip install --upgrade rhino-health
-    python validate_skills.py                          # checks every skill folder next to this kit
-    python validate_skills.py ../rhino-sdk              # one skill folder
-    python validate_skills.py ../dist/rhino-sdk.skill   # a packaged .skill file
-    python validate_skills.py some-draft.md             # a single file
+Usually run through:  bash claude-rhino-kit/check.sh                     (claude/README.md step 2)
+Other uses:
+    python validate_skills.py                                   every skill folder next to claude-rhino-kit/
+    python validate_skills.py ../claude-rhino-sdk               one skill folder
+    python validate_skills.py ../dist/claude-rhino-sdk-v1.0.2.skill   a packaged build (unzipped to a temp folder)
+    python validate_skills.py some-draft.md                     a single Markdown or Python file
+    python validate_skills.py -v                                also list what passed
 
-What it checks, without logging in or touching any Rhino environment:
-  * SKILL.md basics: name and description present and within limits
-  * every reference file SKILL.md points to (references/..., scripts/...) actually exists
-  * every import resolves (catches wrong paths such as `from rhino_health.lib.metrics import FilterVariable`)
-  * every enum member exists (catches `FilterType.EQUALS`)
-  * every metric config / CreateInput / RunInput really constructs (catches wrong field names and shapes)
-  * every `session.<endpoint>.<method>(...)` exists and is called with valid arguments
-    (the session is a mock whose endpoints are auto-specced from the real SDK classes)
+WHY
+  Skills teach code. A wrong import path, a misspelled enum member or a parameter the SDK doesn't have is
+  copied straight into users' scripts. This catches those mistakes without logging in to anything.
 
-Each ```python block in a .md file is run on its own (only snippets you wrote, against mocks).
-Example .py files are never executed: they are parsed and their rhino_health imports and enum names checked. Names a snippet uses without defining (session, project, dataset ...)
-are supplied as mocks, so short fragments still validate.
-Put `# validate: skip` on the first line of a block that is intentionally not runnable (pseudo-code, shell).
+WHICH SKILLS
+  With no arguments: every folder next to claude-rhino-kit/ that contains a SKILL.md. A new skill folder is
+  picked up automatically; nothing needs registering.
 
-Exit code: 0 when everything passes, 1 when any snippet fails, so it can run in CI.
+WHAT IS CHECKED, AND WHERE
+  1. Structure (each skill folder's SKILL.md):
+       * it starts with a --- frontmatter block containing name: and description:;
+       * name: is lowercase letters, numbers and hyphens, 64 characters max;
+       * description: is 1024 characters max;
+       * every file SKILL.md links to under references/ or scripts/ exists in the folder.
+  2. Code blocks in Markdown (every ```python block in every .md file of the skill, including references/):
+       each block is run on its own, in this Python process, against mocks instead of a real Rhino server:
+       * imports must resolve (catches `from rhino_health.lib.metrics import FilterVariable`);
+       * enum members must exist (catches `FilterType.EQUALS`);
+       * metric configs and CreateInput / RunInput dataclasses must construct with the given fields;
+       * every `session.<endpoint>.<method>(...)` must exist and accept the arguments given (the session is
+         a mock whose endpoints are auto-specced from the real SDK classes);
+       * names a fragment uses without defining (session, project, dataset_uid ...) are filled in with mocks,
+         and login, getpass, input and sleep are patched, so short fragments still run.
+       Put `# validate: skip` on the first line of a block that is intentionally not runnable (pseudo-code,
+       shell commands, or code meant to run inside a container that needs pandas or /input files).
+  3. Python files (every .py in the skill except scripts/): parsed but never executed. Syntax, rhino_health
+     imports and enum member names are checked.
+
+WHAT IT DOESN'T CHECK
+  Whether the code gives the right numbers on real data (that's smoke-test.sh), or whether Claude uses the
+  skill well (that's behavior-test.sh). It never logs in or contacts a Rhino environment.
+
+Exit code: 0 when everything passes, 1 when anything fails, so it can run in CI.
 """
 import argparse
 import builtins
@@ -38,6 +58,10 @@ from unittest import mock
 
 import rhino_health
 from rhino_health.lib.rhino_client import PUBLIC_ENDPOINTS
+from rhino_health.lib.rhino_session import RhinoSession
+
+# Everything a real session offers besides the endpoint groups (current_user, get, post, switch_workgroup ...).
+SESSION_MEMBERS = {n for n in dir(RhinoSession) if not n.startswith("_")}
 
 FENCE = re.compile(r"^```(?:python|py)\s*\n(.*?)^```", re.S | re.M)
 
@@ -66,8 +90,8 @@ class FakeSession:
         for cls in PUBLIC_ENDPOINTS:
             setattr(self, cls._endpoint_name(), specced(cls))
 
-    def __getattr__(self, name):  # session.get(...) / session.post(...) raw API calls
-        if name in ("get", "post", "patch", "delete", "put"):
+    def __getattr__(self, name):  # raw API calls (session.get/post ...) and other real session members
+        if name in SESSION_MEMBERS:  # e.g. current_user, switch_workgroup, get_container_image_uri
             return UidMock(name=f"session.{name}")
         raise AttributeError(f"RhinoSession has no attribute '{name}'")
 

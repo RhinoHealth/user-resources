@@ -3,7 +3,7 @@ name: rhino-cohort-builder
 description: "Build and analyze observational cohorts on the Rhino Federated Computing Platform (Rhino FCP) through the Rhino MCP tools: phenotype and code-list definition, concept-set verification, cohort feasibility counts, attrition funnels, cohort revisions, and cohort-based epidemiology or survival analysis (Kaplan-Meier, Cox, incidence). Use when the user asks how many patients meet criteria, to define or save a cohort, or to analyze one with Rhino tools. For writing rhino-health Python SDK code, use the Rhino SDK skill instead."
 metadata:
   author: rhino-federated-computing
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Rhino Cohort Builder
