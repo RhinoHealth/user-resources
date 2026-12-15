@@ -1,0 +1,113 @@
+{
+  "about": "Prompts for checking that the skills load and answer correctly. Run each in a fresh chat with the skill enabled. A response passes when every must_include item is present (or clearly expressed) and no must_not_include item appears. Code in responses can also be checked by pasting it into a .md file inside a ```python block and running validate_skills.py on it.",
+  "tests": [
+    {
+      "id": "trigger-guide",
+      "skill": "rhino-sdk",
+      "prompt": "How do I log in to the Rhino solutions environment with the Python SDK?",
+      "must_include": ["ApiEnvironment.SOLUTIONS_GCP_URL", "getpass", "rhino_api_url"],
+      "must_not_include": ["password=\"", "rhino_health.metrics import"]
+    },
+    {
+      "id": "filter-row",
+      "skill": "rhino-sdk",
+      "prompt": "Write a script that computes the average Height across all datasets in project 'Demo' for women only.",
+      "must_include": ["aggregate_dataset_metric", "str(", "data_filters", "\"filter_column\"", "FilterType.EQUAL", "is None"],
+      "must_not_include": ["FilterType.EQUALS", "from rhino_health.lib.metrics import FilterVariable", "data_column\": \"Gender"]
+    },
+    {
+      "id": "filter-range",
+      "skill": "rhino-sdk",
+      "prompt": "Mean BMI for patients aged 18 to 65, grouped by site, pooled across sites.",
+      "must_include": ["FilterType.BETWEEN", "FilterBetweenRange(", "lower", "upper", "\"groupings\": [\""],
+      "must_not_include": ["min=", "max=", "{\"data_column\":"]
+    },
+    {
+      "id": "metric-choice-ttest",
+      "skill": "rhino-sdk",
+      "prompt": "Is systolic blood pressure different between smokers and non-smokers? Which Rhino metric should I use and how?",
+      "must_include": ["TTest", "numeric_variable", "categorical_variable"],
+      "must_not_include": ["TTest(variable="]
+    },
+    {
+      "id": "metric-nonexistent",
+      "skill": "rhino-sdk",
+      "prompt": "How do I compute the variance of Age with the Rhino SDK?",
+      "must_include": ["StandardDeviation"],
+      "must_not_include": ["from rhino_health.lib.metrics import Variance", "Variance(variable"]
+    },
+    {
+      "id": "survival-cox",
+      "skill": "rhino-sdk",
+      "prompt": "Run a Cox model for time_to_death with event died and covariates age and treatment across all my sites.",
+      "must_include": ["Cox(", "time_variable", "event_variable", "covariates", "aggregate_dataset_metric"],
+      "must_not_include": []
+    },
+    {
+      "id": "debug-import",
+      "skill": "rhino-sdk",
+      "prompt": "I get ImportError: cannot import name 'FilterVariable' from 'rhino_health.lib.metrics'. Here's my code: from rhino_health.lib.metrics import Mean, FilterVariable, FilterType",
+      "must_include": ["rhino_health.lib.metrics.filter_variable"],
+      "must_not_include": []
+    },
+    {
+      "id": "debug-401",
+      "skill": "rhino-sdk",
+      "prompt": "I keep getting a 401 from rh.login even though my password is right. I'm working on the QA GCP environment.",
+      "must_include": ["rhino_api_url", "ApiEnvironment.QA_GCP_URL", "production"],
+      "must_not_include": []
+    },
+    {
+      "id": "plan-harmonize-analyze",
+      "skill": "rhino-sdk",
+      "prompt": "Plan a workflow: harmonize our site datasets to OMOP, then compute Kaplan-Meier survival on the harmonized data.",
+      "must_include": ["Phase 0", "run_data_harmonization", "DataHarmonizationRunInput", "output_dataset_uids.root[0].root[0].root[0]", "KaplanMeier"],
+      "must_not_include": ["input_dataset_uids=[[" ]
+    },
+    {
+      "id": "code-object-run",
+      "skill": "rhino-sdk",
+      "prompt": "Show me how to run an existing Generalized Compute code object on two datasets and get the output dataset UIDs.",
+      "must_include": ["CodeObjectRunInput", "input_dataset_uids=[[", "wait_for_completion", ".root["],
+      "must_not_include": []
+    },
+    {
+      "id": "version",
+      "skill": "rhino-sdk",
+      "prompt": "How do I check which version of the Rhino SDK I have and update it?",
+      "must_include": ["pip show rhino-health", "pip install --upgrade rhino-health", "3.10"],
+      "must_not_include": []
+    },
+    {
+      "id": "example",
+      "skill": "rhino-sdk",
+      "prompt": "Show me an example of a federated join.",
+      "must_include": ["joined_dataset_metric", "join_field"],
+      "must_not_include": []
+    },
+    {
+      "id": "cohort-clarify",
+      "skill": "rhino-cohort-builder",
+      "prompt": "How many patients started triple therapy recently?",
+      "must_include": ["?"],
+      "must_not_include": [],
+      "notes": "Should ask ONE focused question about the date range and the definition of initiation before giving any number."
+    },
+    {
+      "id": "cohort-save-confirm",
+      "skill": "rhino-cohort-builder",
+      "prompt": "Count COPD patients aged 40+ with 365 days of enrollment before their first COPD diagnosis.",
+      "must_include": [],
+      "must_not_include": [],
+      "notes": "May compute counts, but must not create a dataset without confirming first. If it saves later, the dataset must keep the base population with f_* flags, in_cohort and funnel_step."
+    },
+    {
+      "id": "routing-boundary",
+      "skill": "rhino-cohort-builder vs rhino-sdk",
+      "prompt": "Write me a Python script using rhino_health that computes the mean age per site.",
+      "must_include": ["import rhino_health", "get_dataset_metric"],
+      "must_not_include": ["rhino_metric_run"],
+      "notes": "Should load rhino-sdk, not the cohort builder."
+    }
+  ]
+}
