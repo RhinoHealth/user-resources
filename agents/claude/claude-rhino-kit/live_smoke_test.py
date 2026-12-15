@@ -2,6 +2,10 @@
 """
 Read-only smoke test: runs the patterns the rhino-sdk skill teaches against a real Rhino environment.
 
+    python live_smoke_test.py
+        (asks for anything it needs: email, environment, project, column names, password)
+
+    or with everything on the command line:
     python live_smoke_test.py --username you@rhinofcp.com --env SOLUTIONS_GCP_URL \
         --project "My Test Project" --numeric Height --category Gender
 
@@ -37,14 +41,28 @@ def check(name, fn):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--username", required=True)
-    ap.add_argument("--env", default="PROD_API_URL", help="ApiEnvironment constant name, e.g. SOLUTIONS_GCP_URL")
-    ap.add_argument("--project", required=True, help="project name")
-    ap.add_argument("--numeric", required=True, help="a numeric column present in the project's datasets")
-    ap.add_argument("--category", required=True, help="a categorical column present in the project's datasets")
+    ap.add_argument("--username")
+    ap.add_argument("--env", help="ApiEnvironment constant name, e.g. SOLUTIONS_GCP_URL")
+    ap.add_argument("--project", help="project name")
+    ap.add_argument("--numeric", help="a numeric column present in the project's datasets")
+    ap.add_argument("--category", help="a categorical column present in the project's datasets")
     ap.add_argument("--mfa", action="store_true", help="prompt for an MFA code")
     ap.add_argument("--debug", action="store_true")
     args = ap.parse_args()
+
+    envs = sorted(a for a in dir(ApiEnvironment) if not a.startswith("_"))
+    if not args.env:
+        print("Which environment?")
+        for i, e in enumerate(envs, 1):
+            print(f"  {i:2}. {e}")
+        choice = input("Number (Enter for PROD_API_URL): ").strip()
+        args.env = envs[int(choice) - 1] if choice.isdigit() and 0 < int(choice) <= len(envs) else "PROD_API_URL"
+    args.username = args.username or input("Your Rhino login email: ").strip()
+    args.project = args.project or input("Project name to test with: ").strip()
+    args.numeric = args.numeric or input("A numeric column in that project's datasets (e.g. Height): ").strip()
+    args.category = args.category or input("A categorical column (e.g. Gender): ").strip()
+    if not args.mfa:
+        args.mfa = input("Does your account use MFA? (y/N): ").strip().lower().startswith("y")
 
     url = getattr(ApiEnvironment, args.env, None)
     if url is None:
@@ -110,6 +128,7 @@ def main():
 
     failed = [r for r in results if not r[1]]
     print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")
+    print("RESULT: ALL CHECKS PASSED" if not failed else "RESULT: SOME CHECKS FAILED (see FAIL lines above)")
     return 1 if failed else 0
 
 

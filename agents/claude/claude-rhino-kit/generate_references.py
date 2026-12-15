@@ -3,7 +3,7 @@
 Regenerate the rhino-sdk skill's auto-generated reference files from the installed SDK.
 
     pip install --upgrade rhino-health
-    python generate_references.py --skill-dir ../rhino-sdk
+    python generate_references.py --skill-dir ../rhino-sdk   (or: bash claude-rhino-kit/update-sdk.sh)
 
 Writes:
   references/sdk_reference.md      endpoints, methods, signatures, CreateInputs, enums, environments

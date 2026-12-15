@@ -3,10 +3,14 @@
 Validate every Python snippet in one or more skill folders against the installed rhino-health SDK.
 
     pip install --upgrade rhino-health
-    python validate_skills.py ../rhino-sdk ../rhino-cohort-builder
-    python validate_skills.py path/to/old-skill/SKILL.md      # a single file works too
+    python validate_skills.py                          # checks every skill folder next to this kit
+    python validate_skills.py ../rhino-sdk              # one skill folder
+    python validate_skills.py ../dist/rhino-sdk.skill   # a packaged .skill file
+    python validate_skills.py some-draft.md             # a single file
 
 What it checks, without logging in or touching any Rhino environment:
+  * SKILL.md basics: name and description present and within limits
+  * every reference file SKILL.md points to (references/..., scripts/...) actually exists
   * every import resolves (catches wrong paths such as `from rhino_health.lib.metrics import FilterVariable`)
   * every enum member exists (catches `FilterType.EQUALS`)
   * every metric config / CreateInput / RunInput really constructs (catches wrong field names and shapes)
@@ -161,6 +165,59 @@ def run_snippet(code: str):
             p.stop()
 
 
+NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+LINKED_FILE = re.compile(r"(?:\]\(|`)((?:references|scripts)/[\w./-]+\.(?:md|py))")
+
+
+def check_structure(skill_dir: Path):
+    """Problems with a skill folder's SKILL.md and the files it points to."""
+    problems = []
+    skill_md = skill_dir / "SKILL.md"
+    if not skill_md.exists():
+        return [f"{skill_dir}: no SKILL.md"]
+    text = skill_md.read_text(encoding="utf-8")
+    fm = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if not fm:
+        return [f"{skill_md}: missing the --- frontmatter block at the top"]
+    name = re.search(r"^name:\s*\"?([^\"\n]+)\"?", fm.group(1), re.M)
+    desc = re.search(r"^description:\s*\"?(.*?)\"?$", fm.group(1), re.M)
+    if not name:
+        problems.append(f"{skill_md}: frontmatter has no name")
+    elif not NAME_RE.match(name.group(1).strip()) or len(name.group(1).strip()) > 64:
+        problems.append(f"{skill_md}: name '{name.group(1)}' must be lowercase-with-hyphens, 64 characters max")
+    if not desc:
+        problems.append(f"{skill_md}: frontmatter has no description")
+    elif len(desc.group(1)) > 1024:
+        problems.append(f"{skill_md}: description is {len(desc.group(1))} characters (max 1024)")
+    for rel in sorted(set(LINKED_FILE.findall(text))):
+        if not (skill_dir / rel).exists():
+            problems.append(f"{skill_md}: points to {rel}, which is missing from the skill folder")
+    return problems
+
+
+def expand_targets(targets):
+    """Turn .skill files into temporary folders; default to the skill folders next to this kit."""
+    import tempfile
+    import zipfile
+
+    if not targets:
+        root = Path(__file__).resolve().parent.parent
+        targets = [str(d) for d in sorted(root.iterdir()) if (d / "SKILL.md").exists()]
+        if not targets:
+            sys.exit(f"No skill folders (folders containing SKILL.md) found in {root}")
+    out = []
+    for t in targets:
+        p = Path(t)
+        if p.suffix == ".skill" and p.is_file():
+            tmp = Path(tempfile.mkdtemp(prefix="skill_"))
+            with zipfile.ZipFile(p) as z:
+                z.extractall(tmp)
+            out += [d.parent for d in tmp.rglob("SKILL.md")]
+        else:
+            out.append(p)
+    return out
+
+
 def collect(targets):
     files = []
     for t in targets:
@@ -175,13 +232,22 @@ def collect(targets):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("targets", nargs="+", help="skill folders or individual .md/.py files")
+    ap.add_argument("targets", nargs="*", help="skill folders, .skill files or single .md/.py files (default: every skill folder next to this kit)")
     ap.add_argument("-v", "--verbose", action="store_true", help="also list passing snippets")
     args = ap.parse_args()
 
     print(f"Validating against rhino-health {rhino_health.__version__} (Python {sys.version.split()[0]})\n")
     totals = {"pass": 0, "fail": 0, "skip": 0}
-    for f in collect(args.targets):
+    targets = expand_targets(args.targets)
+    for t in targets:
+        if t.is_dir():
+            print(f"Checking {t.name}")
+            problems = check_structure(t)
+            totals["fail" if problems else "pass"] += 1
+            for pr in problems:
+                print(f"FAIL  {pr}")
+    print()
+    for f in collect(targets):
         if f.suffix == ".py":  # example scripts are checked statically and never executed
             problems = check_py_statically(f)
             totals["fail" if problems else "pass"] += 1
@@ -198,6 +264,7 @@ def main():
             elif args.verbose:
                 print(f"{status.upper():5} {f}:{line}")
     print(f"\n{totals['pass']} passed, {totals['fail']} failed, {totals['skip']} skipped")
+    print("RESULT: ALL CHECKS PASSED" if not totals["fail"] else "RESULT: FIX THE FAILURES ABOVE")
     sys.exit(1 if totals["fail"] else 0)
 
 
