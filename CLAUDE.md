@@ -6,7 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is `RhinoHealth/user-resources` - a curated collection of tutorials, examples, and utilities for the Rhino Federated Computing Platform (FCP). There is no application code, build step, or test suite; each subfolder is either a standalone runnable example/tutorial (a Dockerfile + config + a notebook or script) or a shared shell/Terraform utility. "Correctness" here means an example actually runs end-to-end against a real FCP workgroup and/or locally in Docker - there's no CI enforcing this, so treat working examples as fragile and verify changes by actually running them where feasible.
 
-Four top-level areas, each with its own `README.md`:
+Five top-level areas, each with its own `README.md`:
+- **`agents/`** - AI-assistant resources. `agents/claude/` holds Claude skills (one folder per skill, each with a `SKILL.md`), built `.skill` files in `dist/`, and a test/build kit in `claude-rhino-kit/`. It has its own `CLAUDE.md` with the rules for changing skills; read it before editing anything there.
 - **`examples/`** - grab-and-go reference implementations organized by capability (`nvflare/`, `generalized-compute/`, `interactive-containers/`, `rhino-sdk/`, etc.), not narrated step-by-step.
 - **`infrastructure/`** - OpenTofu (Terraform) modules (`AWS/`, `Azure/`, `GCP/`) for provisioning the on-prem client/workgroup connector.
 - **`tutorials/`** - guided, step-by-step walkthroughs of FCP workflows, organized progressively (`0_Foundational/` then `1_Advanced/<topic>/`).
