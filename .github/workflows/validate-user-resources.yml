@@ -1,37 +1,65 @@
 name: Validate user-resources
 
 on:
+  push:
+    branches: [DO-597]      # TEMP: test on this branch without a PR. Remove before merging to main.
   pull_request:
     paths: ["tutorials/**", ".github/validation/**"]
   schedule:
-    - cron: "0 12 * * 1"   # Mondays 12:00 UTC — catches drift from new SDK / NVFlare releases and dead external links
-  workflow_dispatch:
+    - cron: "0 12 * * 1"   # Mondays 12:00 UTC (only runs once this file is on main)
+  workflow_dispatch:        # manual "Run workflow" button (only appears once this file is on main)
 
 env:
-  SCOPE: tutorials        # widen to "." once examples/ is onboarded
+  SCOPE: tutorials          # widen to "." once examples/ is onboarded
 
 jobs:
-  static:
+  checks:
     runs-on: ubuntu-latest
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}   # empty if secret not set -> Slack step is skipped
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - name: Structure, links, branding, notebook syntax, deps hygiene
-        run: python .github/validation/validate_static.py . "$SCOPE"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: findings, path: findings.json }
+      - run: pip install rhino-health
 
-  sdk-drift:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
-      - run: pip install rhino-health          # latest: what a new user installs today
-      - name: SDK imports + session.<endpoint>.<method>() exist
+      # Each checker writes a JSON results file; continue-on-error so the report is always built
+      - name: Static checks (links, branding, notebooks, requirements, READMEs)
+        id: static
+        continue-on-error: true
+        run: python .github/validation/validate_static.py . "$SCOPE"
+      - name: SDK drift (methods referenced exist in latest rhino-health)
+        id: sdk
+        continue-on-error: true
         run: python .github/validation/sdk_drift.py . "$SCOPE"
+
+      # Build report.html + slack_summary.txt from the JSON results
+      - name: Build report
+        run: python .github/validation/report.py
+      - name: Show summary on the run page
+        run: cat slack_summary.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload report (download from the run page → Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-report
+          path: |
+            report.html
+            slack_summary.txt
+            findings.json
+            sdk_findings.json
+
+      - name: Post summary to Slack
+        if: (steps.static.outcome == 'failure' || steps.sdk.outcome == 'failure') && env.SLACK_WEBHOOK_URL != ''
+        # TEMP: posts on every failing run while testing. Before merging, add: && github.event_name == 'schedule'
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --rawfile t slack_summary.txt --arg u "$RUN_URL" '{text: ($t + "\nFull report: " + $u)}' > payload.json
+          curl -sS -X POST -H 'Content-type: application/json' --data @payload.json "$SLACK_WEBHOOK_URL"
+
+      - name: Fail the run if errors were found
+        if: steps.static.outcome == 'failure' || steps.sdk.outcome == 'failure'
+        run: exit 1
 
   external-links:
     runs-on: ubuntu-latest
@@ -39,7 +67,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: lycheeverse/lychee-action@v2
         with:
-          args: --no-progress --exclude-path .git "${{ env.SCOPE }}/**/*.md" "${{ env.SCOPE }}/**/*.ipynb"
+          args: --no-progress "${{ env.SCOPE }}/**/*.md" "${{ env.SCOPE }}/**/*.ipynb"
           fail: true
 
   deps-resolve:
@@ -59,14 +87,3 @@ jobs:
         with: { python-version: "3.10" }
       - name: Resolve (no install)
         run: pip install --dry-run --ignore-installed -r "${{ matrix.req }}"
-
-  notify:
-    needs: [static, sdk-drift, external-links, deps-resolve]
-    if: failure() && github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Ping Slack
-        run: |
-          curl -sS -X POST -H 'Content-type: application/json' \
-            --data "{\"text\":\":rotating_light: Weekly user-resources validation failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
-            "${{ secrets.SLACK_WEBHOOK_URL }}"

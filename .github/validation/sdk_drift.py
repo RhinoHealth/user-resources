@@ -47,6 +47,9 @@ for p in [*walk("*.ipynb"), *walk("*.py"), *walk("*.md")]:
             ep, meth = m.groups()
             if ep not in EP: bad.append((p, cell, f"session.{ep} is not an SDK endpoint (known: {', '.join(sorted(EP))})"))
             elif not hasattr(EP[ep], meth): bad.append((p, cell, f"{EP[ep].__name__}.{meth}() does not exist in rhino_health {ver}"))
+bad = sorted(set(bad), key=str)
 print(f"endpoint-method check: {len(bad)} issue(s)")
 for p, c, m in sorted(set(bad), key=str): print(f"[error] sdk-drift: {p.relative_to(root)} ({'cell ' + str(c) if p.suffix=='.ipynb' else 'md'}) — {m}")
+out = [dict(severity="error", category="sdk-drift", file=str(p.relative_to(root)), line=(f"cell {c}" if p.suffix == ".ipynb" else None), message=m) for p, c, m in [*issues, *sorted(set(bad), key=str)]]
+json.dump(out, open("sdk_findings.json", "w"), indent=1)
 sys.exit(1 if (issues or bad) else 0)

@@ -18,7 +18,12 @@ Automated checks for tutorials (DO-597). Scope starts at `tutorials/`; widen `SC
 python .github/validation/validate_static.py . tutorials
 pip install rhino-health && python .github/validation/sdk_drift.py . tutorials
 ```
-Exit code 1 = errors found. `findings.json` holds full results (incl. info-level).
+python .github/validation/report.py      # -> report.html (open in browser) + slack_summary.txt (paste into Slack)
+```
+Exit code 1 = errors found. `findings.json` / `sdk_findings.json` hold full results (incl. info-level).
+```bash
+open report.html                          # macOS: view the clean list
+pbcopy < slack_summary.txt                # macOS: copy Slack summary to clipboard
 
 ## Known allowlists
 - Files containing `put code here` are fill-in exercises and skip Python syntax checks.

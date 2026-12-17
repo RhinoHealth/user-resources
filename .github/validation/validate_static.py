@@ -69,7 +69,7 @@ for p in files:
         for i, ln in enumerate(p.read_text().splitlines(), 1):
             s = ln.split("#")[0].strip()
             if not s: continue
-            if re.match(r"^sklearn\b", s): add("error", "deps", p, "'sklearn' PyPI package is deprecated and fails to install; use scikit-learn", i)
+            if re.match(r"^sklearn\s*([=<>~!]|$)", s): add("error", "deps", p, "'sklearn' PyPI package is deprecated and fails to install; use scikit-learn", i)
             m = re.match(r"^nvflare\s*[=~<>]=?\s*([\d.]+)", s)
             if m and tuple(map(int, m.group(1).split(".")[:2])) > (2, 6):
                 add("error", "deps", p, f"nvflare {m.group(1)} exceeds FCP ceiling (2.6.x)", i)

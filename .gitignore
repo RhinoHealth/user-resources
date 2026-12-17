@@ -6,3 +6,7 @@ venv
 __pycache__/.venv/
 findings.json
 __pycache__/
+sdk_findings.json
+report.html
+slack_summary.txt
+payload.json
