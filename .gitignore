@@ -10,3 +10,4 @@ sdk_findings.json
 report.html
 slack_summary.txt
 payload.json
+.validation-runs/

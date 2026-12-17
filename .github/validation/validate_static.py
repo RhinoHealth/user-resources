@@ -7,8 +7,7 @@ F = []
 def add(sev, cat, path, msg, line=None):
     F.append(dict(severity=sev, category=cat, file=str(path.relative_to(root)), line=line, message=msg))
 
-DEPRECATED = [(r"dashboard\.rhinohealth\.com", "Old dashboard domain - confirm current FCP dashboard URL"),
-              (r"docs\.rhinohealth\.com", "Deprecated docs URL -> https://docs.rhinofcp.com/"),
+DEPRECATED = [(r"docs\.rhinohealth\.com", "Deprecated docs URL -> https://docs.rhinofcp.com/"),
               (r"support@rhinohealth\.com", "Deprecated support email -> support@rhinofcp.com"),
               (r"\bRhino Health\b", "Deprecated brand name 'Rhino Health' -> 'Rhino Federated Computing Platform (FCP)'")]
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")

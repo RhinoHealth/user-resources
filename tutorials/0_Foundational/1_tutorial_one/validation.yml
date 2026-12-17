@@ -1,0 +1,15 @@
+# Settings for /validate-tutorial (see .claude/skills/validate-tutorial/README.md)
+# Safe to commit: no passwords or secrets here. The password is prompted at run time.
+tutorial: Tutorial 1 - Basic Usage
+docs_url: https://docs.rhinofcp.com/tutorials-recipes-and-demos/tutorial-1-basic-usage
+dashboard_url: https://dashboard.rhinohealth.com
+api_url: default                 # "default" = rhino_health SDK default (prod AWS). Or a full URL, e.g. https://prod.rhinofcp.com/api/
+username: devex+site1admin@rhinofcp.com
+project_name: "[validator] Tutorial 1 - {date}"   # replaces "Tutorial 1 - YOUR_NAME" from the docs; {date} = YYYY-MM-DD
+client_data_path: /rhino_data/external/import-external-datasets-dev/user-resource-examples/tutorial1
+skip_steps:
+  - "Step 2 (Preparing Your Data): data is already on the devex site1 client at client_data_path"
+cleanup: keep                    # keep the test project for inspection
+expected_durations:              # used for polling timeouts
+  container_prepare_min: 15
+  training_min: 45
