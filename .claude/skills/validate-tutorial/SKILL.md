@@ -29,7 +29,7 @@ Produce a numbered list in `RUN/log.md`, one entry per user action:
 
 ## 2. Pre-flight (no platform needed)
 Run and record (these are findings too):
-- `python .github/validation/validate_static.py . T` and `python .github/validation/sdk_drift.py . T` (if present).
+- `python .claude/skills/validate-tutorial/scripts/validate_static.py . T` and `python .claude/skills/validate-tutorial/scripts/sdk_drift.py . T`.
 - Every file, folder, field name, schema name, version and link the step list references must exist and match exactly (case-sensitive). Check README "Resources" lists vs the actual files.
 - For every Dockerfile in T: `docker build` it locally (if Docker is available). A failing build is a finding even if the tutorial uses auto-containers.
 - Python versions stated in docs/README vs Dockerfile `FROM` vs requirements pins (e.g. a pin that needs Python ≥3.11 in a 3.9 tutorial).

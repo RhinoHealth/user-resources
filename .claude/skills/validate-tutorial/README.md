@@ -31,3 +31,15 @@ Create `tutorials/<path>/validation.yml` (copy `tutorials/0_Foundational/1_tutor
 - `SKILL.md` — the instructions Claude follows
 - `scripts/rhino_helper.py` — SDK login check, find objects by name, wait for a code run
 - `scripts/run_notebook.py` — runs a notebook headless; fills `# REPLACE` values and swaps `getpass()` for the env var
+- `scripts/validate_static.py` — static checks (no platform needed): relative links/anchors, malformed links, deprecated branding/URLs, notebook JSON + Python syntax, committed outputs, hard-coded secrets, `requirements.txt` hygiene, missing READMEs. Writes `findings.json`
+- `scripts/sdk_drift.py` — checks that every `rhino_health` import and `session.<endpoint>.<method>()` call (notebooks, scripts, READMEs) exists in the installed SDK. Writes `sdk_findings.json`
+- `scripts/report.py` — combines `findings.json` + `sdk_findings.json` into `report.html` and `slack_summary.txt`
+
+## Running the static checks on their own
+No login needed. From the repo root:
+```bash
+python .claude/skills/validate-tutorial/scripts/validate_static.py . tutorials/0_Foundational/1_tutorial_one
+pip install rhino-health && python .claude/skills/validate-tutorial/scripts/sdk_drift.py . tutorials/0_Foundational/1_tutorial_one
+python .claude/skills/validate-tutorial/scripts/report.py   # -> report.html + slack_summary.txt
+```
+Exit code 1 = errors found. Output files are gitignored. Known allowlists: files containing `put code here` skip Python syntax checks; leaf folders (`notebooks/`, `src/`, `config/`, data folders, etc.) don't need their own README.
