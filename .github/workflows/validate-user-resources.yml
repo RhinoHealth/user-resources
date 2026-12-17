@@ -65,25 +65,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: lycheeverse/lychee-action@v2
+      # Notebooks are JSON: lychee misreads "\n" after a URL as part of it. Extract markdown cells to temp .md files first.
+      - name: Extract notebook text for link checking
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          out = pathlib.Path(".nb_links"); out.mkdir()
+          for nb in pathlib.Path("${{ env.SCOPE }}").rglob("*.ipynb"):
+              if ".ipynb_checkpoints" in nb.parts or any(p.startswith(".venv") for p in nb.parts): continue
+              cells = json.loads(nb.read_text()).get("cells", [])
+              text = "\n\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "markdown")
+              dest = out / (str(nb).replace("/", "__") + ".md"); dest.write_text(f"<!-- source: {nb} -->\n" + text)
+          PY
+      - name: Check links in READMEs (internal + external)
+        uses: lycheeverse/lychee-action@v2
         with:
-          args: --no-progress "${{ env.SCOPE }}/**/*.md" "${{ env.SCOPE }}/**/*.ipynb"
+          args: --no-progress --max-retries 3 --timeout 30 --exclude-path .venv "${{ env.SCOPE }}/**/*.md"
+          fail: true
+      - name: Check external links in notebooks
+        if: always()
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --max-retries 3 --timeout 30 --scheme https --scheme http ".nb_links/*.md"
           fail: true
 
   deps-resolve:
+    # Each requirements file is tested on the Python version its tutorial documents (Dockerfile FROM / README).
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        req:
-          - tutorials/0_Foundational/1_tutorial_one/containers/data-prep/requirements.txt
-          - tutorials/0_Foundational/1_tutorial_one/containers/prediction-model/requirements.txt
-          - tutorials/1_Advanced/1_Data_Engineering/0_intro_to_data_engineering/requirements.txt
-          - tutorials/1_Advanced/3_Data_Science/0_intro_to_federated_learning/requirements.txt
-          - tutorials/1_Advanced/3_Data_Science/federated_imaging_breastMNIST/requirements.txt
+        include:
+          - { req: tutorials/0_Foundational/1_tutorial_one/containers/data-prep/requirements.txt,        python: "3.10" }  # Dockerfile: python:3.10.8
+          - { req: tutorials/0_Foundational/1_tutorial_one/containers/prediction-model/requirements.txt, python: "3.10" }  # Dockerfile: python:3.10
+          - { req: tutorials/1_Advanced/1_Data_Engineering/0_intro_to_data_engineering/requirements.txt, python: "3.11" }  # README: Python 3.11
+          - { req: tutorials/1_Advanced/3_Data_Science/0_intro_to_federated_learning/requirements.txt,   python: "3.11" }  # README: Python 3.11
+          - { req: tutorials/1_Advanced/3_Data_Science/federated_imaging_breastMNIST/requirements.txt,  python: "3.9"  }  # README: Python 3.9
+    name: deps-resolve (py${{ matrix.python }} ${{ matrix.req }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.10" }
+        with: { python-version: "${{ matrix.python }}" }
       - name: Resolve (no install)
         run: pip install --dry-run --ignore-installed -r "${{ matrix.req }}"
