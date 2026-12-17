@@ -3,4 +3,6 @@
 **/.idea
 **/.jupyter
 venv
+__pycache__/.venv/
+findings.json
 __pycache__/

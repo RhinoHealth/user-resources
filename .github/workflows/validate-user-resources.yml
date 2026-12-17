@@ -1,0 +1,72 @@
+name: Validate user-resources
+
+on:
+  pull_request:
+    paths: ["tutorials/**", ".github/validation/**"]
+  schedule:
+    - cron: "0 12 * * 1"   # Mondays 12:00 UTC — catches drift from new SDK / NVFlare releases and dead external links
+  workflow_dispatch:
+
+env:
+  SCOPE: tutorials        # widen to "." once examples/ is onboarded
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Structure, links, branding, notebook syntax, deps hygiene
+        run: python .github/validation/validate_static.py . "$SCOPE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: findings, path: findings.json }
+
+  sdk-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install rhino-health          # latest: what a new user installs today
+      - name: SDK imports + session.<endpoint>.<method>() exist
+        run: python .github/validation/sdk_drift.py . "$SCOPE"
+
+  external-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --exclude-path .git "${{ env.SCOPE }}/**/*.md" "${{ env.SCOPE }}/**/*.ipynb"
+          fail: true
+
+  deps-resolve:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        req:
+          - tutorials/0_Foundational/1_tutorial_one/containers/data-prep/requirements.txt
+          - tutorials/0_Foundational/1_tutorial_one/containers/prediction-model/requirements.txt
+          - tutorials/1_Advanced/1_Data_Engineering/0_intro_to_data_engineering/requirements.txt
+          - tutorials/1_Advanced/3_Data_Science/0_intro_to_federated_learning/requirements.txt
+          - tutorials/1_Advanced/3_Data_Science/federated_imaging_breastMNIST/requirements.txt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10" }
+      - name: Resolve (no install)
+        run: pip install --dry-run --ignore-installed -r "${{ matrix.req }}"
+
+  notify:
+    needs: [static, sdk-drift, external-links, deps-resolve]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Slack
+        run: |
+          curl -sS -X POST -H 'Content-type: application/json' \
+            --data "{\"text\":\":rotating_light: Weekly user-resources validation failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
+            "${{ secrets.SLACK_WEBHOOK_URL }}"
