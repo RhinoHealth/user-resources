@@ -1,0 +1,13 @@
+# Model weights are downloaded, never committed. models/none/ is kept: it's the
+# "no weights in the image" choice in the Dockerfile.
+models/*
+!models/none/
+!models/README.md
+local_test*/
+results/
+results_archive/
+scratch/
+logs/
+__pycache__/
+.venv/
+.DS_Store
