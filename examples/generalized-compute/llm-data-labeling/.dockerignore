@@ -1,0 +1,15 @@
+# Keep the build context small: only run.py, task.yaml, src/, requirements.txt and models/ are needed.
+.venv/
+results/
+results_archive/
+scratch/
+logs/
+data/
+guides/
+scripts/
+*.md
+**/__pycache__/
+**/.DS_Store
+local_test*/
+# Download metadata written by `hf download`; not needed at run time.
+models/*/.cache/

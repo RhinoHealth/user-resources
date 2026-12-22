@@ -1,0 +1,9 @@
+# Versions this example was tested with (NVIDIA L4, driver 610). vLLM pulls in matching torch/CUDA wheels.
+vllm==0.34.0
+torch==2.14.0
+transformers==5.22.2
+accelerate==1.16.0       # only needed for the transformers backend / layer offloading
+huggingface_hub==2.4.0   # only needed to download models (scripts/download_model.sh)
+jsonschema==4.26.0
+PyYAML==6.0.3
+nvidia-ml-py==13.615.71  # GPU memory reporting

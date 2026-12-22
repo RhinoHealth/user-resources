@@ -1,0 +1,78 @@
+# ---------------------------------------------------------------------------
+# Labeling task definition
+#
+# This file is the only part you need to change to label your own data.
+# Everything else (batching, model loading, output parsing) reads from it.
+#   - `input`  : which columns of your dataset hold the record id and the text
+#   - `labels` : the fields the model must return. Each one becomes part of a
+#                JSON schema used to constrain the model's output.
+#   - `prompt` : the instructions sent to the model for every record. Reword it
+#                for your kind of text (it says "clinical note" here).
+#
+# Label types:
+#   enum     one of a fixed list: `values: [a, b, c]`
+#   integer  a whole number; optional `minimum` and `maximum`
+#   number   any number; optional `minimum` and `maximum`
+#   string   free text; optional `maxLength`
+#   boolean  true or false
+#   list     a list of names, e.g. every medication mentioned; [] if none.
+#            Scored by precision and recall (see src/evaluation.py)
+# Add `nullable: true` to allow null (e.g. when the text doesn't say).
+#
+# In `user_template`, {field_descriptions} is replaced with the label list and
+# {text} with the record's text. Keep both. Any other braces must be doubled,
+# e.g. write {{"medications": ["aspirin"]}} to show the model {"medications": ["aspirin"]}.
+# ---------------------------------------------------------------------------
+name: clinical_note_extraction
+description: Extract the patient's current conditions, current medications and procedures performed from clinical notes.
+
+input:
+  id_column: note_id
+  text_column: note_text
+
+labels:
+  conditions:
+    type: list
+    description: >
+      The patient's current diagnosed conditions (diseases, disorders and injuries).
+      Do NOT include: conditions that have resolved, conditions the note says the
+      patient does not have (e.g. "denies", "no history of"), conditions of family
+      members, or symptoms and examination findings. Use the names as written in
+      the note.
+
+  medications:
+    type: list
+    description: >
+      Medications the patient currently takes, with the strength if the note gives
+      it. Do NOT include medications that were stopped, or drugs the patient is
+      allergic to. Use the names as written in the note.
+
+  procedures:
+    type: list
+    description: >
+      Procedures performed at this visit: specific examinations, tests, imaging,
+      injections and therapies that were done during the visit. Do NOT include:
+      anything only recommended, ordered, planned or scheduled for later (e.g.
+      "will be scheduled", "recommend a colonoscopy"); anything done at an earlier
+      visit; the routine physical examination or vital signs; referrals, advice,
+      instructions or follow-up plans. Use the names as written in the note.
+
+# When true, the model also returns a short quote from the note supporting each
+# field. This makes human review easier, but costs extra output tokens (and
+# therefore time). For list fields, the quote covers the field as a whole.
+include_evidence: false
+
+prompt:
+  system: >
+    You are a clinical data abstractor. You read a clinical note and return the
+    requested fields as JSON. Only use information stated in the note. Do not guess.
+  user_template: |
+    Extract the following fields from the clinical note.
+
+    Fields:
+    {field_descriptions}
+
+    Clinical note:
+    """
+    {text}
+    """
